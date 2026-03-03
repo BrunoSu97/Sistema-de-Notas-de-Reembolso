@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-br" data-theme="custom">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Notas de Reembolso - Copias{% endblock %}</title>
+
+    <!-- Tailwind CSS + DaisyUI -->
+    <link href="{{ url_for('static', filename='dist/output.css') }}" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-base-200 min-h-screen" data-theme="custom">
+    <!-- Barra de navegacao DaisyUI -->
+    <div class="navbar bg-primary text-primary-content shadow-lg">
+        <div class="navbar-start">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-cogs text-2xl"></i>
+                <span class="text-xl font-bold">Notas de Reembolso - Copias</span>
+            </div>
+        </div>
+        <div class="navbar-end">
+            <a href="/" class="btn btn-ghost">
+                <i class="fas fa-home mr-2"></i>Inicio
+            </a>
+        </div>
+    </div>
+
+    <!-- Conteudo principal -->
+    <main class="py-6">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Rodape DaisyUI -->
+    <footer class="footer footer-center p-4 bg-base-300 text-base-content mt-8">
+        <div>
+            <p>&copy; 2024 Notas de Reembolso - Copias. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // Flash messages auto-dismiss
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(function() {
+                const flashMessages = document.querySelectorAll('.flash-message');
+                flashMessages.forEach(function(message) {
+                    message.style.opacity = '0';
+                    setTimeout(function() {
+                        message.style.display = 'none';
+                    }, 500);
+                });
+            }, 5000);
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

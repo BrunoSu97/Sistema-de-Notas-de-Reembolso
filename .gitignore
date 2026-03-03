@@ -1,0 +1,52 @@
+# Arquivos de dados processados
+files/
+data/
+
+# Credenciais sensiveis
+config/credentials*.json
+config/.env
+.env
+*.key
+*.pem
+token.pickle
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/
+
+# Logs
+logs/*.log
+*.log
+
+# Node.js
+node_modules/
+package-lock.json
+
+# Windows
+desktop.ini
+Thumbs.db
+
+# Arquivos temporarios
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# Instaladores
+installers/
+
+# Instance (Flask)
+instance/

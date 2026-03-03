@@ -1,0 +1,706 @@
+{% extends "base.html" %}
+
+{% block title %}Início{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Cabeçalho -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Notas de Reembolso - Cópias</h1>
+        <p class="text-gray-600">Selecione uma das opções abaixo para começar</p>
+    </div>
+
+    <!-- Grid de Cards DaisyUI -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Card de PaperCut - Extração de Dados -->
+        <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+            <div class="card-body">
+                <div class="flex items-center mb-4">
+                    <div class="avatar placeholder mr-3">
+                        <div class="bg-success text-success-content rounded-full w-12">
+                            <i class="fas fa-print text-xl"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <h2 class="card-title text-success">PaperCut</h2>
+                        <p class="text-sm text-base-content/70">Extração de dados de impressão</p>
+                    </div>
+                </div>
+                <p class="text-sm text-base-content/70 mb-4">Extraia dados de impressão do sistema PaperCut para um período específico.</p>
+
+                <!-- Formulário de extração -->
+                <form method="POST" action="{{ url_for('index') }}" class="flex flex-col flex-grow">
+                    {{ form.hidden_tag() }}
+                    <div class="form-control w-full mb-4">
+                        <label class="label" for="mes">
+                            <span class="label-text">Mês</span>
+                        </label>
+                        <select id="mes" name="mes" required class="select select-bordered select-success w-full">
+                            <option value="1">Janeiro</option>
+                            <option value="2">Fevereiro</option>
+                            <option value="3">Março</option>
+                            <option value="4">Abril</option>
+                            <option value="5">Maio</option>
+                            <option value="6">Junho</option>
+                            <option value="7">Julho</option>
+                            <option value="8">Agosto</option>
+                            <option value="9">Setembro</option>
+                            <option value="10">Outubro</option>
+                            <option value="11">Novembro</option>
+                            <option value="12">Dezembro</option>
+                        </select>
+                    </div>
+
+                    <div class="form-control w-full mb-4">
+                        <label class="label" for="ano">
+                            <span class="label-text">Ano</span>
+                        </label>
+                        <select id="ano" name="ano" required class="select select-bordered select-success w-full">
+                            <option value="2023">2023</option>
+                            <option value="2024" selected>2024</option>
+                            <option value="2025">2025</option>
+                                <option value="2026">2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                                <option value="2030">2030</option>
+                        </select>
+                    </div>
+
+                    <div class="form-control w-full mb-4">
+                        <label class="label" for="dia_final">
+                            <span class="label-text">Dia Final (opcional)</span>
+                        </label>
+                        {{ form.dia_final(class="input input-bordered input-success w-full", placeholder="25 (padrão: último dia do mês)") }}
+                        {% if form.dia_final.errors %}
+                            <label class="label">
+                                <span class="label-text-alt text-error">{{ form.dia_final.errors[0] }}</span>
+                            </label>
+                        {% endif %}
+                        <label class="label">
+                            <span class="label-text-alt text-gray-500">Deixe vazio para usar o último dia do mês</span>
+                        </label>
+                    </div>
+
+                    <div class="card-actions justify-end mt-auto">
+                        <button type="submit" class="btn btn-success btn-block">
+                            <i class="fas fa-download mr-2"></i>
+                            Extrair Dados
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Card para Ver Documentos Processados -->
+        <a href="{{ url_for('listar_documentos') }}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+            <div class="card-body">
+                <div class="flex items-center mb-4">
+                    <div class="avatar placeholder mr-3">
+                        <div class="bg-primary text-primary-content rounded-full w-12">
+                            <i class="fas fa-file-alt text-xl"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <h2 class="card-title text-primary">Documentos</h2>
+                        <p class="text-sm text-base-content/70">Ver Documentos Processados</p>
+                    </div>
+                </div>
+                <p class="text-sm text-base-content/70">Visualize, edite e gerencie os documentos processados pelo sistema.</p>
+                <div class="card-actions justify-end mt-4">
+                    <div class="btn btn-primary btn-sm">
+                        <i class="fas fa-arrow-right mr-2"></i>
+                        Acessar
+                    </div>
+                </div>
+            </div>
+        </a>
+
+        <!-- Card para Gerar Notas de Reembolso -->
+        <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+            <div class="card-body">
+                <div class="flex items-center mb-4">
+                    <div class="avatar placeholder mr-3">
+                        <div class="bg-warning text-warning-content rounded-full w-12">
+                            <i class="fas fa-file-invoice text-xl"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <h2 class="card-title text-warning">Gerar Notas</h2>
+                        <p class="text-sm text-base-content/70">Notas de Reembolso</p>
+                    </div>
+                </div>
+                <p class="text-sm text-base-content/70 mb-4">Gere documentos de cobrança para condomínios selecionados.</p>
+
+                <!-- Formulário de Geração -->
+                <form id="formGerarNotas" class="space-y-4">
+                    <!-- Opção 1: Condomínio Único -->
+                    <div class="form-control">
+                        <label class="label cursor-pointer justify-start">
+                            <input type="radio" name="tipo_geracao" value="unico" id="unico" class="radio radio-warning radio-xs mr-2" checked>
+                            <span class="label-text text-sm font-semibold">Condomínio específico</span>
+                        </label>
+                    </div>
+
+                    <div class="form-control">
+                        <select name="codigo" id="codigo" class="select select-bordered select-warning select-xs w-full">
+                            <option value="">Selecione um condomínio</option>
+                            {% for cond in condominios %}
+                                <option value="{{ cond.codigo }}">{{ cond.codigo }} - {{ cond.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Opção 2: Intervalo -->
+                    <div class="form-control">
+                        <label class="label cursor-pointer justify-start">
+                            <input class="radio radio-warning radio-xs mr-2" type="radio" name="tipo_geracao" value="intervalo" id="opcao_intervalo">
+                            <span class="label-text text-sm font-semibold">Intervalo de códigos</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" class="input input-bordered input-warning input-xs" name="condominio_inicio" min="1" disabled placeholder="De">
+                        <input type="number" class="input input-bordered input-warning input-xs" name="condominio_fim" min="1" disabled placeholder="Até">
+                    </div>
+
+                    <!-- Opção 3: Todos -->
+                    <div class="form-control">
+                        <label class="label cursor-pointer justify-start">
+                            <input class="radio radio-warning radio-xs mr-2" type="radio" name="tipo_geracao" value="todos" id="opcao_todos">
+                            <span class="label-text text-sm font-semibold">Todos os condomínios</span>
+                        </label>
+                    </div>
+
+                    <div class="card-actions justify-end mt-4">
+                        <button type="submit" class="btn btn-warning btn-sm">
+                            <i class="fas fa-file-invoice mr-2"></i>
+                            Gerar Notas
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+
+    </div>
+
+    <!-- Mensagens flash DaisyUI -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mt-6 space-y-4">
+          {% for category, message in messages %}
+            <div class="alert {{ 'alert-success' if category == 'success' else 'alert-error' }} flash-message">
+              <i class="fas {{ 'fa-check-circle' if category == 'success' else 'fa-exclamation-triangle' }}"></i>
+              <span>{{ message|safe }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+</div>
+
+<!-- Modal de Progresso Compacto -->
+<dialog id="modalProgresso" class="modal">
+    <div class="modal-box bg-white shadow-2xl border-2 border-gray-200 w-11/12 max-w-md">
+        <!-- Botão de fechar no canto -->
+        <form method="dialog">
+            <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" id="closeBtn">✕</button>
+        </form>
+
+        <!-- Header centralizado -->
+        <div class="text-center mb-4 pt-4">
+            <div class="mb-3">
+                <!-- Spinner/Ícones de status -->
+                <div class="loading loading-spinner loading-md text-warning" id="spinner"></div>
+                <div class="hidden" id="iconSuccess">
+                    <i class="fas fa-check-circle text-4xl text-success"></i>
+                </div>
+                <div class="hidden" id="iconError">
+                    <i class="fas fa-exclamation-circle text-4xl text-error"></i>
+                </div>
+            </div>
+            <h3 class="font-bold text-lg text-gray-800 mb-1">
+                Geração de Notas
+            </h3>
+            <p class="text-sm text-gray-600" id="statusText">
+                Preparando processamento...
+            </p>
+        </div>
+
+        <!-- Seção de Progresso -->
+        <div class="bg-gray-50 rounded-lg p-3 mb-4">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold text-gray-700">Progresso:</span>
+                <span class="text-xs font-medium text-gray-600">
+                    <span id="current">0</span>/<span id="total">0</span> (<span id="percentage">0%</span>)
+                </span>
+            </div>
+            <progress class="progress progress-warning w-full h-3 rounded-full" value="0" max="100" id="progressBar"></progress>
+            <div class="text-center text-xs text-gray-500 mt-1">
+                <i class="fas fa-clock mr-1"></i>
+                <span id="timer">00:00</span> | <span id="pdfCount">0</span> PDFs | <span id="currentFile">Aguardando</span>
+            </div>
+        </div>
+
+        <!-- Log de Atividades compacto -->
+        <div class="bg-gray-100 rounded-lg mb-4">
+            <div class="collapse collapse-arrow">
+                <input type="checkbox" id="toggleLog" />
+                <div class="collapse-title text-sm font-medium py-2 px-3">
+                    <i class="fas fa-list mr-2"></i>
+                    Detalhes
+                </div>
+                <div class="collapse-content px-3 pb-3">
+                    <div class="bg-white rounded border p-2 max-h-24 overflow-y-auto">
+                        <div class="text-xs space-y-1" id="logArea">
+                            <div class="text-gray-500 italic">Aguardando início...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botões de Ação -->
+        <div class="flex justify-center gap-2">
+            <button class="btn btn-outline btn-sm" id="cancelBtn">
+                <i class="fas fa-times mr-1"></i>
+                Cancelar
+            </button>
+            <button class="btn btn-success btn-sm hidden" id="okBtn">
+                <i class="fas fa-check mr-1"></i>
+                Concluído
+            </button>
+        </div>
+    </div>
+
+    <!-- Backdrop escuro -->
+    <div class="modal-backdrop bg-black bg-opacity-50"></div>
+</dialog>
+
+<!-- CSS personalizado para garantir que o modal funcione -->
+<style>
+#modalProgresso {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 999999;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+#modalProgresso.modal-open {
+    display: flex !important;
+}
+
+#modalProgresso .modal-box {
+    background: white !important;
+    border-radius: 12px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    position: relative;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+#modalProgresso .modal-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+}
+</style>
+
+{% block scripts %}
+<script>
+let modal, formNotas;
+let startTime, timer, eventSource;
+let isProcessing = false;
+
+// Inicialização
+document.addEventListener('DOMContentLoaded', function() {
+    modal = document.getElementById('modalProgresso');
+    formNotas = document.getElementById('formGerarNotas');
+
+    setupFormControls();
+    setupModalEvents();
+});
+
+// Controle dos campos do formulário
+function setupFormControls() {
+    const radioButtons = document.querySelectorAll('input[name="tipo_geracao"]');
+    const codigoSelect = document.getElementById('codigo');
+    const inicioInput = document.querySelector('input[name="condominio_inicio"]');
+    const fimInput = document.querySelector('input[name="condominio_fim"]');
+
+    function updateFields() {
+        const selected = document.querySelector('input[name="tipo_geracao"]:checked').value;
+
+        // Reset all
+        codigoSelect.disabled = true;
+        inicioInput.disabled = true;
+        fimInput.disabled = true;
+
+        codigoSelect.classList.remove('select-warning');
+        inicioInput.classList.remove('input-warning');
+        fimInput.classList.remove('input-warning');
+
+        // Enable based on selection
+        if (selected === 'unico') {
+            codigoSelect.disabled = false;
+            codigoSelect.classList.add('select-warning');
+        } else if (selected === 'intervalo') {
+            inicioInput.disabled = false;
+            fimInput.disabled = false;
+            inicioInput.classList.add('input-warning');
+            fimInput.classList.add('input-warning');
+        }
+
+        // Clear unused fields
+        if (selected !== 'unico') codigoSelect.value = '';
+        if (selected !== 'intervalo') {
+            inicioInput.value = '';
+            fimInput.value = '';
+        }
+    }
+
+    updateFields();
+    radioButtons.forEach(radio => radio.addEventListener('change', updateFields));
+
+    // Form submission
+    formNotas.addEventListener('submit', function(e) {
+        e.preventDefault();
+        if (isProcessing) return;
+
+        if (validateForm()) {
+            startGeneration();
+        }
+    });
+}
+
+// Validação do formulário
+function validateForm() {
+    const selected = document.querySelector('input[name="tipo_geracao"]:checked').value;
+
+    if (selected === 'unico') {
+        const codigo = document.getElementById('codigo').value;
+        if (!codigo) {
+            alert('Por favor, selecione um condomínio.');
+            return false;
+        }
+    } else if (selected === 'intervalo') {
+        const inicio = document.querySelector('input[name="condominio_inicio"]').value;
+        const fim = document.querySelector('input[name="condominio_fim"]').value;
+
+        if (!inicio || !fim) {
+            alert('Por favor, informe o intervalo de condomínios.');
+            return false;
+        }
+
+        if (parseInt(inicio) > parseInt(fim)) {
+            alert('O código inicial deve ser menor ou igual ao código final.');
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Configuração dos eventos do modal
+function setupModalEvents() {
+    const cancelBtn = document.getElementById('cancelBtn');
+    const okBtn = document.getElementById('okBtn');
+    const closeBtn = document.getElementById('closeBtn');
+
+    cancelBtn.addEventListener('click', cancelProcess);
+    okBtn.addEventListener('click', closeModal);
+    closeBtn.addEventListener('click', cancelProcess);
+
+    // Previne fechar clicando no backdrop durante processamento
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal && isProcessing) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
+}
+
+// Inicia o processo de geração
+function startGeneration() {
+    if (isProcessing) return;
+
+    isProcessing = true;
+    resetModal();
+    openModal();
+
+    const formData = new FormData(formNotas);
+
+    // Etapa 1: Preparar dados
+    fetch('/preparar_geracao', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            showError(data.error);
+            return;
+        }
+
+        updateStatus(`${data.message}`);
+        addLog(`Preparação concluída: ${data.count} condomínio(s)`);
+        document.getElementById('total').textContent = data.count;
+
+        // Etapa 2: Iniciar processamento (sem duplicar)
+        return startProcessing();
+    })
+    .catch(error => {
+        console.error('Erro na preparação:', error);
+        showError('Erro ao preparar dados: ' + error.message);
+    });
+}
+
+// Inicia o processamento (chamado apenas uma vez)
+function startProcessing() {
+    return fetch('/iniciar_geracao', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            showError(data.error);
+            return;
+        }
+
+        updateStatus('Processamento iniciado...');
+        addLog('Conectando ao sistema de monitoramento...');
+        startStatusMonitoring();
+    })
+    .catch(error => {
+        console.error('Erro ao iniciar processamento:', error);
+        showError('Erro ao iniciar: ' + error.message);
+    });
+}
+
+// Monitora status via SSE
+function startStatusMonitoring() {
+    if (eventSource) {
+        eventSource.close();
+    }
+
+    eventSource = new EventSource('/status');
+
+    eventSource.onmessage = function(event) {
+        try {
+            const data = JSON.parse(event.data);
+            updateProgress(data);
+        } catch (e) {
+            console.error('Erro SSE:', e);
+        }
+    };
+
+    eventSource.onerror = function() {
+        console.warn('Erro na conexão SSE');
+        if (isProcessing) {
+            showError('Perda de conexão com o servidor');
+        }
+    };
+}
+
+// Atualiza progresso
+function updateProgress(data) {
+    if (data.progress !== undefined) {
+        document.getElementById('progressBar').value = data.progress;
+        document.getElementById('percentage').textContent = Math.round(data.progress) + '%';
+    }
+
+    if (data.current !== undefined) {
+        document.getElementById('current').textContent = data.current;
+    }
+
+    if (data.total !== undefined) {
+        document.getElementById('total').textContent = data.total;
+    }
+
+    if (data.results_count !== undefined) {
+        document.getElementById('pdfCount').textContent = data.results_count;
+    }
+
+    if (data.message) {
+        updateStatus(data.message);
+
+        // Extract condominio name from message for display
+        if (data.message.includes('Processando') && data.message.includes('(')) {
+            const match = data.message.match(/Processando (.+?) \(/);
+            if (match) {
+                const nomeCondominio = match[1].length > 15 ?
+                    match[1].substring(0, 12) + '...' : match[1];
+                document.getElementById('currentFile').textContent = nomeCondominio;
+            }
+        }
+
+        addLog(data.message);
+    }
+
+    // Status final
+    if (data.status === 'completed') {
+        showSuccess();
+    } else if (data.status === 'error') {
+        showError(data.error || 'Erro desconhecido no processamento');
+    } else if (data.status === 'cancelled') {
+        showCancelled();
+    }
+}
+
+// Funções de status do modal
+function resetModal() {
+    document.getElementById('spinner').classList.remove('hidden');
+    document.getElementById('iconSuccess').classList.add('hidden');
+    document.getElementById('iconError').classList.add('hidden');
+
+    updateStatus('Preparando processamento...');
+    document.getElementById('progressBar').value = 0;
+    document.getElementById('current').textContent = '0';
+    document.getElementById('total').textContent = '0';
+    document.getElementById('percentage').textContent = '0%';
+    document.getElementById('pdfCount').textContent = '0';
+    document.getElementById('currentFile').textContent = 'Aguardando';
+    document.getElementById('logArea').innerHTML = '<div class="text-gray-500 italic">Iniciando...</div>';
+
+    document.getElementById('cancelBtn').classList.remove('hidden');
+    document.getElementById('okBtn').classList.add('hidden');
+
+    // Reset log collapse state
+    document.getElementById('toggleLog').checked = false;
+
+    startTime = Date.now();
+    if (timer) clearInterval(timer);
+    timer = setInterval(updateTimer, 1000);
+}
+
+function updateStatus(message) {
+    document.getElementById('statusText').textContent = message;
+}
+
+function addLog(message) {
+    const logArea = document.getElementById('logArea');
+    const time = new Date().toLocaleTimeString();
+    const logEntry = document.createElement('div');
+    logEntry.className = 'flex items-start gap-2';
+    logEntry.innerHTML = `
+        <span class="text-gray-400 text-xs">${time}</span>
+        <span class="flex-1 text-gray-700">${message}</span>
+    `;
+    logArea.appendChild(logEntry);
+    logArea.scrollTop = logArea.scrollHeight;
+
+    // Auto-expand log on activity
+    document.getElementById('toggleLog').checked = true;
+}
+
+function updateTimer() {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    document.getElementById('timer').textContent =
+        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function showSuccess() {
+    document.getElementById('spinner').classList.add('hidden');
+    document.getElementById('iconSuccess').classList.remove('hidden');
+    updateStatus('Processamento concluído com sucesso!');
+    document.getElementById('currentFile').textContent = 'Finalizado';
+    addLog('Todos os PDFs foram gerados com sucesso');
+
+    document.getElementById('cancelBtn').classList.add('hidden');
+    document.getElementById('okBtn').classList.remove('hidden');
+
+    finishProcess();
+}
+
+function showError(message) {
+    document.getElementById('spinner').classList.add('hidden');
+    document.getElementById('iconError').classList.remove('hidden');
+    updateStatus('Erro no processamento');
+    document.getElementById('currentFile').textContent = 'Erro';
+    addLog(`Erro: ${message}`);
+
+    document.getElementById('cancelBtn').classList.add('hidden');
+    document.getElementById('okBtn').classList.remove('hidden');
+
+    finishProcess();
+}
+
+function showCancelled() {
+    document.getElementById('spinner').classList.add('hidden');
+    document.getElementById('iconError').classList.remove('hidden');
+    updateStatus('Processamento cancelado');
+    document.getElementById('currentFile').textContent = 'Cancelado';
+    addLog('Processamento cancelado pelo usuário');
+
+    document.getElementById('cancelBtn').classList.add('hidden');
+    document.getElementById('okBtn').classList.remove('hidden');
+
+    finishProcess();
+}
+
+function finishProcess() {
+    isProcessing = false;
+
+    if (timer) {
+        clearInterval(timer);
+        timer = null;
+    }
+
+    if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+    }
+}
+
+function cancelProcess() {
+    if (isProcessing) {
+        // Envia requisição de cancelamento para o servidor
+        fetch('/cancelar_geracao', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                addLog('Cancelamento solicitado...');
+                updateStatus('Cancelando processamento...');
+            } else {
+                console.error('Erro ao cancelar:', data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Erro ao cancelar:', error);
+        });
+    } else {
+        finishProcess();
+        closeModal();
+    }
+}
+
+function closeModal() {
+    modal.classList.remove('modal-open');
+    setTimeout(() => {
+        modal.close();
+    }, 150);
+}
+
+function openModal() {
+    modal.showModal();
+    modal.classList.add('modal-open');
+}
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}Adicionar Lançamento{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Cabeçalho -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Adicionar Lançamento Manual</h1>
+        <p class="text-gray-600">Adicione um novo lançamento de impressão manualmente</p>
+    </div>
+
+    <!-- Formulário -->
+    <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <form method="POST" class="p-6 space-y-6" onsubmit="return validarFormulario()">
+            {{ csrf_token() if csrf_token }}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Data -->
+                <div>
+                    <label for="data" class="block text-sm font-medium text-gray-700 mb-2">Data e Hora</label>
+                    <input type="datetime-local" 
+                           id="data" 
+                           name="data" 
+                           required 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <!-- Nome Completo -->
+                <div>
+                    <label for="nome_completo" class="block text-sm font-medium text-gray-700 mb-2">Nome Completo</label>
+                    <input type="text" 
+                           id="nome_completo" 
+                           name="nome_completo" 
+                           required 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                           placeholder="Digite o nome completo">
+                </div>
+
+                <!-- Condomínio -->
+                <div>
+                    <label for="condominio_select" class="block text-sm font-medium text-gray-700 mb-2">Condomínio</label>
+                    <select id="condominio_select" 
+                            onchange="preencherCondominio()" 
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="">Selecione um condomínio</option>
+                        {% for cond in condominios %}
+                            <option value="{{ cond.codigo }}|{{ cond.nome }}">{{ cond.codigo }} - {{ cond.nome }}</option>
+                        {% endfor %}
+                    </select>
+                    
+                    <!-- Campo de busca por código -->
+                    <div class="mt-2">
+                        <label for="busca_codigo" class="block text-xs text-gray-500 mb-1">Ou digite o código do condomínio:</label>
+                        <input type="text" 
+                               id="busca_codigo" 
+                               placeholder="Ex: 388, 483..." 
+                               onkeyup="buscarPorCodigo(this.value)"
+                               class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Código (oculto, preenchido automaticamente) -->
+                <div>
+                    <label for="codigo" class="block text-sm font-medium text-gray-700 mb-2">Código</label>
+                    <input type="text" 
+                           id="codigo" 
+                           name="codigo" 
+                           required 
+                           readonly 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 focus:outline-none"
+                           placeholder="Será preenchido automaticamente">
+                </div>
+
+                <!-- Nome do Condomínio (oculto, preenchido automaticamente) -->
+                <div class="md:col-span-2">
+                    <label for="condominio" class="block text-sm font-medium text-gray-700 mb-2">Nome do Condomínio</label>
+                    <input type="text" 
+                           id="condominio" 
+                           name="condominio" 
+                           required 
+                           readonly 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 focus:outline-none"
+                           placeholder="Será preenchido automaticamente">
+                </div>
+
+                <!-- Páginas P&B -->
+                <div>
+                    <label for="paginas_pb" class="block text-sm font-medium text-gray-700 mb-2">Páginas Preto e Branco</label>
+                    <input type="number" 
+                           id="paginas_pb" 
+                           name="paginas_pb" 
+                           min="0" 
+                           value="0" 
+                           required 
+                           onchange="calcularQuantidade()"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <!-- Páginas Coloridas -->
+                <div>
+                    <label for="paginas_coloridas" class="block text-sm font-medium text-gray-700 mb-2">Páginas Coloridas</label>
+                    <input type="number" 
+                           id="paginas_coloridas" 
+                           name="paginas_coloridas" 
+                           min="0" 
+                           value="0" 
+                           required 
+                           onchange="calcularQuantidade()"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <!-- Quantidade Total (calculada automaticamente) -->
+                <div class="md:col-span-2">
+                    <label for="quantidade_display" class="block text-sm font-medium text-gray-700 mb-2">Quantidade Total (P&B + 3x Coloridas)</label>
+                    <input type="text" 
+                           id="quantidade_display" 
+                           readonly 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 focus:outline-none"
+                           placeholder="Será calculado automaticamente">
+                </div>
+
+                <!-- Comentário -->
+                <div class="md:col-span-2">
+                    <label for="comentario" class="block text-sm font-medium text-gray-700 mb-2">Comentário</label>
+                    <textarea id="comentario" 
+                              name="comentario" 
+                              rows="3" 
+                              required 
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                              placeholder="Descreva o documento ou serviço impresso"></textarea>
+                </div>
+            </div>
+
+            <!-- Botões -->
+            <div class="flex justify-between pt-6">
+                <a href="{{ url_for('listar_documentos') }}" 
+                   class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                    <i class="fas fa-arrow-left mr-2"></i>Cancelar
+                </a>
+                
+                <button type="submit" 
+                        class="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors">
+                    <i class="fas fa-save mr-2"></i>Salvar Lançamento
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Mensagens flash para feedback -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mt-6">
+          {% for category, message in messages %}
+            <div class="p-4 mb-4 rounded-md flash-message {{ 'bg-green-100 text-green-800' if category == 'success' else 'bg-red-100 text-red-800' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+</div>
+
+{% block scripts %}
+<script>
+    function preencherCondominio() {
+        const select = document.getElementById('condominio_select');
+        const codigo = document.getElementById('codigo');
+        const condominio = document.getElementById('condominio');
+        const buscaCodigo = document.getElementById('busca_codigo');
+        
+        if (select.value) {
+            const [cod, nome] = select.value.split('|');
+            codigo.value = cod.padStart(5, '0');
+            condominio.value = nome;
+            buscaCodigo.value = cod;
+        } else {
+            codigo.value = '';
+            condominio.value = '';
+            buscaCodigo.value = '';
+        }
+    }
+    
+    function buscarPorCodigo(codigoDigitado) {
+        const select = document.getElementById('condominio_select');
+        const codigo = document.getElementById('codigo');
+        const condominio = document.getElementById('condominio');
+        const buscaCodigo = document.getElementById('busca_codigo');
+        
+        // Remove classes de feedback anteriores
+        buscaCodigo.classList.remove('border-green-500', 'border-red-500');
+        
+        if (!codigoDigitado.trim()) {
+            // Se o campo estiver vazio, limpa os outros campos
+            select.value = '';
+            codigo.value = '';
+            condominio.value = '';
+            return;
+        }
+        
+        // Formatar o código digitado com zeros à esquerda para comparação
+        const codigoFormatado = codigoDigitado.padStart(5, '0');
+        
+        // Busca no select por um código que corresponda
+        const options = select.options;
+        let encontrado = false;
+        
+        for (let i = 0; i < options.length; i++) {
+            const option = options[i];
+            if (option.value) {
+                const [cod, nome] = option.value.split('|');
+                const codFormatado = cod.padStart(5, '0');
+                
+                // Verifica se o código digitado corresponde (parcial ou completo)
+                if (codFormatado.startsWith(codigoFormatado) || cod === codigoDigitado) {
+                    select.value = option.value;
+                    codigo.value = codFormatado;
+                    condominio.value = nome;
+                    encontrado = true;
+                    buscaCodigo.classList.add('border-green-500'); // Feedback visual positivo
+                    break;
+                }
+            }
+        }
+        
+        if (!encontrado) {
+            // Se não encontrou, limpa os campos mas mantém o código digitado
+            select.value = '';
+            codigo.value = codigoDigitado.padStart(5, '0');
+            condominio.value = '';
+            buscaCodigo.classList.add('border-red-500'); // Feedback visual negativo
+        }
+    }
+    
+    function calcularQuantidade() {
+        const pb = parseInt(document.getElementById('paginas_pb').value) || 0;
+        const coloridas = parseInt(document.getElementById('paginas_coloridas').value) || 0;
+        const quantidade = pb + (3 * coloridas);
+        
+        document.getElementById('quantidade_display').value = quantidade;
+    }
+    
+    function validarFormulario() {
+        const codigo = document.getElementById('codigo').value;
+        const condominio = document.getElementById('condominio').value;
+        const nomeCompleto = document.getElementById('nome_completo').value;
+        const comentario = document.getElementById('comentario').value;
+        
+        if (!codigo || !condominio) {
+            alert('Por favor, selecione um condomínio.');
+            return false;
+        }
+        
+        if (!nomeCompleto.trim()) {
+            alert('Por favor, preencha o nome completo.');
+            return false;
+        }
+        
+        if (!comentario.trim()) {
+            alert('Por favor, preencha o comentário.');
+            return false;
+        }
+        
+        console.log('Formulário validado, enviando dados...');
+        return true;
+    }
+    
+    // Definir data atual como padrão
+    document.addEventListener('DOMContentLoaded', function() {
+        const agora = new Date();
+        const dataFormatada = agora.toISOString().slice(0, 16);
+        document.getElementById('data').value = dataFormatada;
+        
+        // Calcular quantidade inicial
+        calcularQuantidade();
+    });
+</script>
+{% endblock %}
+{% endblock %} 

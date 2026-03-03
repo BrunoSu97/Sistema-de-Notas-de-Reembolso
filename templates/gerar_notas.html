@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}Gerar Notas de Reembolso{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6 max-w-4xl">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-center text-gray-900 mb-2">Gerar Notas de Reembolso</h1>
+        <p class="text-center text-gray-600">Selecione uma das opções abaixo para gerar as notas</p>
+    </div>
+    
+    <!-- Mensagens flash -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="mb-6 space-y-4">
+                {% for category, message in messages %}
+                    <div class="alert {{ 'alert-success' if category == 'success' else 'alert-error' }}">
+                        <i class="fas {{ 'fa-check-circle' if category == 'success' else 'fa-exclamation-triangle' }}"></i>
+                        <span>{{ message|safe }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('gerar_notas') }}" class="space-y-6">
+        <!-- Opção 1: Condomínio Único -->
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <div class="form-control">
+                    <label class="label cursor-pointer justify-start">
+                        <input type="radio" name="tipo_geracao" value="unico" id="unico" class="radio radio-primary mr-4" checked>
+                        <div>
+                            <span class="label-text text-lg font-semibold">Gerar para um condomínio específico</span>
+                            <p class="text-sm text-gray-600">Selecione um condomínio específico da lista</p>
+                        </div>
+                    </label>
+                </div>
+                
+                <div class="form-control mt-4">
+                    <label class="label" for="codigo">
+                        <span class="label-text font-medium">Selecionar Condomínio:</span>
+                    </label>
+                    <select name="codigo" id="codigo" class="select select-bordered select-primary w-full">
+                        <option value="">Selecione um condomínio</option>
+                        {% for cond in condominios %}
+                            <option value="{{ cond.codigo }}">{{ cond.codigo }} - {{ cond.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Opção 2: Intervalo de Condomínios -->
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <div class="form-control">
+                    <label class="label cursor-pointer justify-start">
+                        <input class="radio radio-primary mr-4" type="radio" name="tipo_geracao" value="intervalo" id="opcao_intervalo">
+                        <div>
+                            <span class="label-text text-lg font-semibold">Gerar para um intervalo de condomínios</span>
+                            <p class="text-sm text-gray-600">Defina um intervalo de códigos de condomínios</p>
+                        </div>
+                    </label>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium">De:</span>
+                        </label>
+                        <input type="number" class="input input-bordered input-primary" name="condominio_inicio" min="1" disabled placeholder="Código inicial">
+                    </div>
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium">Até:</span>
+                        </label>
+                        <input type="number" class="input input-bordered input-primary" name="condominio_fim" min="1" disabled placeholder="Código final">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Opção 3: Todos os Condomínios -->
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <div class="form-control">
+                    <label class="label cursor-pointer justify-start">
+                        <input class="radio radio-primary mr-4" type="radio" name="tipo_geracao" value="todos" id="opcao_todos">
+                        <div>
+                            <span class="label-text text-lg font-semibold">Gerar para todos os condomínios</span>
+                            <p class="text-sm text-gray-600">Gera notas para todos os condomínios processados</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botões de ação -->
+        <div class="flex flex-col sm:flex-row gap-4 justify-center pt-6">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-file-invoice mr-2"></i>
+                Gerar Notas
+            </button>
+            <a href="{{ url_for('index') }}" class="btn btn-ghost btn-lg">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Voltar
+            </a>
+        </div>
+    </form>
+</div>
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Elementos do formulário
+    const radioButtons = document.querySelectorAll('input[name="tipo_geracao"]');
+    const codigoSelect = document.getElementById('codigo');
+    const condominioInicio = document.querySelector('input[name="condominio_inicio"]');
+    const condominioFim = document.querySelector('input[name="condominio_fim"]');
+    
+    // Função para atualizar estado dos campos
+    function updateFieldsState() {
+        const tipoSelecionado = document.querySelector('input[name="tipo_geracao"]:checked').value;
+        
+        // Desabilita todos os campos primeiro
+        codigoSelect.disabled = true;
+        condominioInicio.disabled = true;
+        condominioFim.disabled = true;
+        
+        // Remove classes de foco para campos desabilitados
+        codigoSelect.classList.remove('select-primary');
+        condominioInicio.classList.remove('input-primary');
+        condominioFim.classList.remove('input-primary');
+        
+        codigoSelect.classList.add('select-disabled');
+        condominioInicio.classList.add('input-disabled');
+        condominioFim.classList.add('input-disabled');
+        
+        // Habilita os campos correspondentes à opção selecionada
+        if (tipoSelecionado === 'unico') {
+            codigoSelect.disabled = false;
+            codigoSelect.classList.remove('select-disabled');
+            codigoSelect.classList.add('select-primary');
+        } else if (tipoSelecionado === 'intervalo') {
+            condominioInicio.disabled = false;
+            condominioFim.disabled = false;
+            condominioInicio.classList.remove('input-disabled');
+            condominioFim.classList.remove('input-disabled');
+            condominioInicio.classList.add('input-primary');
+            condominioFim.classList.add('input-primary');
+        }
+        
+        // Limpa valores dos campos desabilitados
+        if (tipoSelecionado !== 'unico') {
+            codigoSelect.value = '';
+        }
+        if (tipoSelecionado !== 'intervalo') {
+            condominioInicio.value = '';
+            condominioFim.value = '';
+        }
+    }
+    
+    // Executa ao carregar a página
+    updateFieldsState();
+    
+    // Adiciona event listeners para cada radio button
+    radioButtons.forEach(radio => {
+        radio.addEventListener('change', updateFieldsState);
+    });
+    
+    // Validação do formulário
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        const tipoSelecionado = document.querySelector('input[name="tipo_geracao"]:checked').value;
+        
+        if (tipoSelecionado === 'unico') {
+            if (!codigoSelect.value) {
+                e.preventDefault();
+                alert('Por favor, selecione um condomínio.');
+                return false;
+            }
+        } else if (tipoSelecionado === 'intervalo') {
+            if (!condominioInicio.value || !condominioFim.value) {
+                e.preventDefault();
+                alert('Por favor, informe o intervalo de condomínios.');
+                return false;
+            }
+            if (parseInt(condominioInicio.value) > parseInt(condominioFim.value)) {
+                e.preventDefault();
+                alert('O código inicial deve ser menor ou igual ao código final.');
+                return false;
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
+{% endblock %} 

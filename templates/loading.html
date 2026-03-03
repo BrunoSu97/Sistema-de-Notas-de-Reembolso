@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+
+{% block title %}Gerando PDFs - Aguarde{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">Gerando Notas de Reembolso</h1>
+        <p class="text-gray-600">Por favor, aguarde enquanto processamos seus documentos...</p>
+    </div>
+
+    <!-- Card de Progresso -->
+    <div class="card bg-base-100 shadow-xl">
+        <div class="card-body">
+            <!-- Status Icon -->
+            <div class="flex justify-center mb-6">
+                <div class="loading loading-spinner loading-lg text-primary" id="loadingSpinner"></div>
+                <div class="hidden" id="successIcon">
+                    <div class="avatar placeholder">
+                        <div class="bg-success text-success-content rounded-full w-16">
+                            <i class="fas fa-check text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="hidden" id="errorIcon">
+                    <div class="avatar placeholder">
+                        <div class="bg-error text-error-content rounded-full w-16">
+                            <i class="fas fa-exclamation-triangle text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mensagem de Status -->
+            <div class="text-center mb-6">
+                <h3 class="text-xl font-semibold mb-2" id="statusMessage">Iniciando processamento...</h3>
+                <p class="text-gray-600" id="detailMessage">Preparando dados para geração de PDFs</p>
+            </div>
+
+            <!-- Barra de Progresso -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-medium text-gray-700">Progresso</span>
+                    <span class="text-sm font-medium text-gray-700">
+                        <span id="currentProgress">0</span> / <span id="totalProgress">0</span>
+                        (<span id="percentProgress">0%</span>)
+                    </span>
+                </div>
+                <progress class="progress progress-primary w-full" value="0" max="100" id="progressBar"></progress>
+            </div>
+
+            <!-- Estatísticas -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div class="stat bg-base-200 rounded-lg">
+                    <div class="stat-title">PDFs Gerados</div>
+                    <div class="stat-value text-primary" id="pdfCount">0</div>
+                </div>
+                <div class="stat bg-base-200 rounded-lg">
+                    <div class="stat-title">Tempo Decorrido</div>
+                    <div class="stat-value text-secondary" id="timeElapsed">00:00</div>
+                </div>
+                <div class="stat bg-base-200 rounded-lg">
+                    <div class="stat-title">Status</div>
+                    <div class="stat-value text-sm" id="currentStatus">Processando</div>
+                </div>
+            </div>
+
+            <!-- Log de Atividades -->
+            <div class="collapse collapse-arrow bg-base-200 mb-6">
+                <input type="checkbox" />
+                <div class="collapse-title text-xl font-medium">
+                    Ver Detalhes do Processamento
+                </div>
+                <div class="collapse-content">
+                    <div class="bg-base-100 p-4 rounded-lg max-h-60 overflow-y-auto">
+                        <ul id="activityLog" class="space-y-2 text-sm">
+                            <li class="text-gray-600">Aguardando início do processamento...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="card-actions justify-center">
+                <button class="btn btn-error btn-outline hidden" id="cancelBtn">
+                    <i class="fas fa-times mr-2"></i>
+                    Cancelar
+                </button>
+                <button class="btn btn-primary hidden" id="newProcessBtn">
+                    <i class="fas fa-plus mr-2"></i>
+                    Nova Geração
+                </button>
+                <a href="{{ url_for('index') }}" class="btn btn-ghost hidden" id="homeBtn">
+                    <i class="fas fa-home mr-2"></i>
+                    Voltar ao Início
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerta de Resultado -->
+    <div class="alert alert-success shadow-lg mt-6 hidden" id="successAlert">
+        <div>
+            <i class="fas fa-check-circle"></i>
+            <div>
+                <h3 class="font-bold">Processamento Concluído!</h3>
+                <div class="text-xs" id="successDetails">Todos os PDFs foram gerados com sucesso.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-error shadow-lg mt-6 hidden" id="errorAlert">
+        <div>
+            <i class="fas fa-exclamation-triangle"></i>
+            <div>
+                <h3 class="font-bold">Erro no Processamento</h3>
+                <div class="text-xs" id="errorDetails">Ocorreu um erro durante a geração dos PDFs.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let startTime = new Date();
+    let eventSource = null;
+    let timeInterval = null;
+    
+    // Elementos DOM
+    const elements = {
+        loadingSpinner: document.getElementById('loadingSpinner'),
+        successIcon: document.getElementById('successIcon'),
+        errorIcon: document.getElementById('errorIcon'),
+        statusMessage: document.getElementById('statusMessage'),
+        detailMessage: document.getElementById('detailMessage'),
+        progressBar: document.getElementById('progressBar'),
+        currentProgress: document.getElementById('currentProgress'),
+        totalProgress: document.getElementById('totalProgress'),
+        percentProgress: document.getElementById('percentProgress'),
+        pdfCount: document.getElementById('pdfCount'),
+        timeElapsed: document.getElementById('timeElapsed'),
+        currentStatus: document.getElementById('currentStatus'),
+        activityLog: document.getElementById('activityLog'),
+        cancelBtn: document.getElementById('cancelBtn'),
+        newProcessBtn: document.getElementById('newProcessBtn'),
+        homeBtn: document.getElementById('homeBtn'),
+        successAlert: document.getElementById('successAlert'),
+        errorAlert: document.getElementById('errorAlert'),
+        successDetails: document.getElementById('successDetails'),
+        errorDetails: document.getElementById('errorDetails')
+    };
+    
+    // Função para adicionar log
+    function addLog(message, type = 'info') {
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = document.createElement('li');
+        logEntry.className = `text-${type === 'error' ? 'error' : type === 'success' ? 'success' : 'gray-600'}`;
+        logEntry.innerHTML = `<span class="font-mono text-xs">[${timestamp}]</span> ${message}`;
+        elements.activityLog.appendChild(logEntry);
+        elements.activityLog.scrollTop = elements.activityLog.scrollHeight;
+    }
+    
+    // Função para atualizar tempo decorrido
+    function updateElapsedTime() {
+        const elapsed = Math.floor((new Date() - startTime) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = elapsed % 60;
+        elements.timeElapsed.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+    
+    // Função para processar eventos SSE
+    function handleSSEEvent(data) {
+        // Atualiza progresso
+        if (data.progress !== undefined) {
+            elements.progressBar.value = data.progress;
+            elements.percentProgress.textContent = `${Math.round(data.progress)}%`;
+        }
+        
+        if (data.current !== undefined) {
+            elements.currentProgress.textContent = data.current;
+        }
+        
+        if (data.total !== undefined) {
+            elements.totalProgress.textContent = data.total;
+        }
+        
+        if (data.results_count !== undefined) {
+            elements.pdfCount.textContent = data.results_count;
+        }
+        
+        if (data.message) {
+            elements.statusMessage.textContent = data.message;
+            addLog(data.message);
+        }
+        
+        if (data.status) {
+            elements.currentStatus.textContent = data.status;
+        }
+        
+        // Trata finalizações
+        if (data.status === 'completed') {
+            handleCompletion();
+        } else if (data.status === 'error') {
+            handleError(data.error || 'Erro desconhecido');
+        } else if (data.status === 'cancelled') {
+            handleCancellation();
+        }
+    }
+    
+    // Função para tratar conclusão
+    function handleCompletion() {
+        elements.loadingSpinner.classList.add('hidden');
+        elements.successIcon.classList.remove('hidden');
+        elements.currentStatus.textContent = 'Concluído';
+        elements.successAlert.classList.remove('hidden');
+        elements.newProcessBtn.classList.remove('hidden');
+        elements.homeBtn.classList.remove('hidden');
+        elements.cancelBtn.classList.add('hidden');
+        
+        addLog('Processamento concluído com sucesso!', 'success');
+        
+        if (timeInterval) {
+            clearInterval(timeInterval);
+        }
+        
+        if (eventSource) {
+            eventSource.close();
+        }
+    }
+    
+    // Função para tratar erro
+    function handleError(errorMsg) {
+        elements.loadingSpinner.classList.add('hidden');
+        elements.errorIcon.classList.remove('hidden');
+        elements.currentStatus.textContent = 'Erro';
+        elements.errorAlert.classList.remove('hidden');
+        elements.errorDetails.textContent = errorMsg;
+        elements.newProcessBtn.classList.remove('hidden');
+        elements.homeBtn.classList.remove('hidden');
+        elements.cancelBtn.classList.add('hidden');
+        
+        addLog(`Erro: ${errorMsg}`, 'error');
+        
+        if (timeInterval) {
+            clearInterval(timeInterval);
+        }
+        
+        if (eventSource) {
+            eventSource.close();
+        }
+    }
+    
+    // Função para tratar cancelamento
+    function handleCancellation() {
+        elements.loadingSpinner.classList.add('hidden');
+        elements.errorIcon.classList.remove('hidden');
+        elements.currentStatus.textContent = 'Cancelado';
+        elements.errorAlert.classList.remove('hidden');
+        elements.errorDetails.textContent = 'Processamento cancelado pelo usuário';
+        elements.newProcessBtn.classList.remove('hidden');
+        elements.homeBtn.classList.remove('hidden');
+        elements.cancelBtn.classList.add('hidden');
+        
+        addLog('🛑 Processamento cancelado pelo usuário', 'info');
+        
+        if (timeInterval) {
+            clearInterval(timeInterval);
+        }
+        
+        if (eventSource) {
+            eventSource.close();
+        }
+    }
+    
+    // Inicia o processamento
+    function startProcessing() {
+        addLog('Iniciando processamento...');
+        
+        // Inicia contador de tempo
+        timeInterval = setInterval(updateElapsedTime, 1000);
+        
+        // Inicia processamento
+        fetch('/iniciar_geracao', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                handleError(data.error);
+                return;
+            }
+            
+            addLog('Processamento iniciado, conectando ao status...');
+            
+            // Conecta ao SSE
+            eventSource = new EventSource('/status');
+            
+            eventSource.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleSSEEvent(data);
+                } catch (e) {
+                    console.error('Erro ao processar evento SSE:', e);
+                }
+            };
+            
+            eventSource.onerror = function(event) {
+                console.error('Erro na conexão SSE:', event);
+                handleError('Erro na conexão com o servidor');
+            };
+        })
+        .catch(error => {
+            handleError('Erro ao iniciar processamento: ' + error.message);
+        });
+    }
+    
+    // Event listeners
+    elements.newProcessBtn.addEventListener('click', function() {
+        window.location.href = '{{ url_for("gerar_notas") }}';
+    });
+    
+    elements.cancelBtn.addEventListener('click', function() {
+        if (confirm('Deseja realmente cancelar o processamento em andamento?')) {
+            // Envia requisição de cancelamento
+            fetch('/cancelar_geracao', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    addLog('🛑 Cancelamento solicitado...', 'info');
+                    elements.statusMessage.textContent = 'Cancelando processamento...';
+                } else {
+                    addLog(`❌ Erro ao cancelar: ${data.error}`, 'error');
+                }
+            })
+            .catch(error => {
+                addLog(`❌ Erro ao cancelar: ${error.message}`, 'error');
+            });
+        }
+    });
+    
+    // Inicia automaticamente
+    startProcessing();
+});
+</script>
+{% endblock %}
+{% endblock %} 

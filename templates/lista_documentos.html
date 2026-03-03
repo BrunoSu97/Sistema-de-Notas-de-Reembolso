@@ -1,0 +1,1320 @@
+{% extends "base.html" %}
+
+{% block title %}Documentos Processados{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Cabeçalho -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Documentos Processados</h1>
+        <p class="text-gray-600">Visualize e gerencie os documentos extraídos do sistema PaperCut</p>
+    </div>
+
+    <!-- Resumo Geral - Calculado via JavaScript -->
+    <div class="bg-white shadow-md rounded-lg overflow-hidden mb-6 p-4">
+        <h2 class="text-lg font-bold text-gray-900 mb-4">📊 Resumo Geral</h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-400">
+                <p class="text-sm text-blue-600 font-medium">Total Condomínios</p>
+                <p id="resumoTotalCondominios" class="text-2xl font-bold text-blue-900">0</p>
+            </div>
+            
+            <div class="bg-gray-50 p-4 rounded-lg border-l-4 border-gray-400">
+                <p class="text-sm text-gray-600 font-medium">Páginas P&B</p>
+                <p id="resumoTotalPB" class="text-2xl font-bold text-gray-900">0</p>
+            </div>
+            
+            <div class="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-400">
+                <p class="text-sm text-purple-600 font-medium">Páginas Coloridas</p>
+                <p id="resumoTotalColoridas" class="text-2xl font-bold text-purple-900">0</p>
+            </div>
+            
+            <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                <p class="text-sm text-green-600 font-medium">Quantidade Total</p>
+                <p id="resumoTotalQuantidade" class="text-2xl font-bold text-green-900">0</p>
+            </div>
+        </div>
+        
+        <!-- Informação adicional sobre o cálculo -->
+        <div class="mt-4 bg-yellow-50 border-l-4 border-yellow-400 p-4">
+            <div class="flex">
+                <div class="ml-3">
+                    <p class="text-sm text-yellow-800">
+                        <strong>💡 Fórmula:</strong> Quantidade = Páginas P&B + (Páginas Coloridas × 3)
+                        <span class="block text-xs mt-1" id="resumoFormulaDetalhes">
+                            Carregando dados...
+                        </span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botões de ação -->
+    <div class="mb-6 flex flex-wrap justify-end gap-3">
+        <!-- Botões principais de automação -->
+        <button onclick="abrirModalPaperCut()" class="btn btn-success">
+            <i class="fas fa-print mr-2"></i>PaperCut - Extrair Dados
+        </button>
+        <button onclick="abrirModalGerarNotas()" class="btn btn-warning">
+            <i class="fas fa-file-invoice mr-2"></i>Gerar Notas
+        </button>
+        
+        <!-- Separador visual -->
+        <div class="divider divider-horizontal"></div>
+        
+        <!-- Botões de gerenciamento -->
+        <a href="{{ url_for('importar_documentos') }}" class="btn btn-info">
+            <i class="fas fa-file-excel mr-2"></i>Importar Excel
+        </a>
+        <a href="{{ url_for('adicionar_documento') }}" class="btn btn-neutral">
+            <i class="fas fa-plus mr-2"></i>Adicionar Lançamento Manual
+        </a>
+    </div>
+
+    <!-- Agrupamento de documentos por condomínio com limitação a 7 itens -->
+    <div class="bg-white shadow-md rounded-lg overflow-hidden mb-8">
+        {% set condominios_locais = {} %}
+        {% for documento in documentos %}
+            {% set _ = condominios_locais.update({documento.codigo: documento.condominio}) if documento.codigo not in condominios_locais %}
+        {% endfor %}
+        
+        <!-- Cabeçalho da lista -->
+        <div class="bg-gray-50 px-4 py-3 border-b border-gray-200">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
+                <div>
+                    <h3 class="text-sm font-medium text-gray-900">
+                        📋 Condomínios (<span id="totalCondominios">{{ condominios_locais|length }}</span> total)
+                    </h3>
+                    <p class="text-sm text-gray-500">Role para baixo para ver todos os condomínios</p>
+                </div>
+                
+                <!-- Campo de pesquisa -->
+                <div class="relative flex-1 max-w-md">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i class="fas fa-search text-gray-400"></i>
+                    </div>
+                    <input type="text" 
+                           id="campoPesquisa" 
+                           placeholder="Pesquisar por código ou nome..." 
+                           class="block w-full pl-10 pr-10 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
+                        <button id="limparPesquisa" class="text-gray-400 hover:text-gray-600 hidden transition-colors duration-200" title="Limpar pesquisa">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Contador de resultados -->
+            <div id="contadorResultados" class="text-sm text-gray-600 hidden">
+                <span id="textoResultados"></span>
+            </div>
+        </div>
+        
+        <!-- Lista de condomínios simplificada para modal -->
+        <div class="max-h-80 overflow-y-auto border-r-4 border-transparent hover:border-blue-200 transition-colors duration-200" style="scrollbar-width: thin; scrollbar-color: #cbd5e0 #f7fafc;">
+                        <div id="listaCondominios" class="divide-y divide-gray-200">
+                {% for codigo, nome_condominio in condominios_locais.items() %}
+                <!-- Calcular totais corretos do condomínio baseado no JSON -->
+                                {% set pb_total = 0 %}
+                                {% set coloridas_total = 0 %}
+                                {% set quantidade_total = 0 %}
+                {% set total_registros = 0 %}
+                                {% for documento in documentos %}
+                                    {% if documento.codigo == codigo %}
+                        {% if documento.paginas_pb and documento.paginas_pb != '' %}
+                            {% set pb_total = pb_total + (documento.paginas_pb | int) %}
+                        {% endif %}
+                        {% if documento.paginas_coloridas and documento.paginas_coloridas != '' %}
+                            {% set coloridas_total = coloridas_total + (documento.paginas_coloridas | int) %}
+                        {% endif %}
+                        {% if documento.quantidade and documento.quantidade != '' %}
+                            {% set quantidade_total = quantidade_total + (documento.quantidade | int) %}
+                        {% endif %}
+                        {% set total_registros = total_registros + 1 %}
+                                    {% endif %}
+                                {% endfor %}
+                                
+                <div class="condominio-item" data-codigo="{{ codigo }}" data-nome="{{ nome_condominio|lower }}">
+                    <button class="w-full flex justify-between items-center p-4 hover:bg-blue-50 focus:outline-none transition-colors duration-200 group" 
+                            onclick="abrirModal('{{ codigo }}')">
+                        <div class="flex items-center space-x-3">
+                            <span class="bg-indigo-100 text-indigo-800 text-xs font-semibold px-2.5 py-0.5 rounded group-hover:bg-indigo-200">{{ codigo }}</span>
+                            <div class="text-left">
+                                <span class="text-gray-900 font-medium block">{{ nome_condominio }}</span>
+                            </div>
+                    </div>
+                        <i class="fas fa-eye text-gray-400 group-hover:text-blue-600 transition-colors duration-200"></i>
+                    </button>
+                </div>
+            {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal PaperCut - Extração de Dados -->
+    <div id="modalPaperCut" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-11/12 max-w-2xl shadow-lg rounded-md bg-white">
+            <div class="flex justify-between items-center pb-4 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-green-500 text-white rounded">
+                        <i class="fas fa-print text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">PaperCut - Extração de Dados</h3>
+                        <p class="text-sm text-gray-500">Extraia dados de impressão para um período específico</p>
+                    </div>
+                </div>
+                <button onclick="fecharModalPaperCut()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="py-6">
+                <form method="POST" action="{{ url_for('index') }}" id="formPaperCutModal" onsubmit="return validarSubmitPaperCut()">
+                    {{ form.hidden_tag() if form }}
+                    <div class="space-y-4">
+                        <div>
+                            <label for="mes_modal" class="block text-sm font-medium text-gray-700 mb-2">Mês</label>
+                            <select id="mes_modal" name="mes" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                <option value="1">Janeiro</option>
+                                <option value="2">Fevereiro</option>
+                                <option value="3">Março</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Maio</option>
+                                <option value="6">Junho</option>
+                                <option value="7">Julho</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Setembro</option>
+                                <option value="10">Outubro</option>
+                                <option value="11">Novembro</option>
+                                <option value="12">Dezembro</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="ano_modal" class="block text-sm font-medium text-gray-700 mb-2">Ano</label>
+                            <select id="ano_modal" name="ano" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                <option value="2023">2023</option>
+                                <option value="2024" selected>2024</option>
+                                <option value="2025">2025</option>
+                                <option value="2026">2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                                <option value="2030">2030</option>
+                            </select>
+                        </div>
+                        
+                        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4">
+                            <div class="flex">
+                                <div class="ml-3">
+                                    <p class="text-sm text-yellow-800">
+                                        <strong>⚠️ Atenção:</strong> Esta operação irá substituir todos os dados existentes pelos novos dados do período selecionado.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-3 mt-6">
+                        <button type="button" onclick="fecharModalPaperCut()" 
+                                class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                            Cancelar
+                        </button>
+                        <button type="submit" 
+                                class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white font-bold rounded focus:outline-none focus:shadow-outline transition duration-300">
+                            Extrair Dados
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal com Card da Página Principal -->
+    <div id="modalGerarNotas" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-6 w-11/12 max-w-md">
+            <!-- Botão de fechar no canto superior direito -->
+            <div class="flex justify-end mb-2">
+                <button onclick="fecharModalGerarNotas()" class="text-white hover:text-gray-300 transition-colors bg-black bg-opacity-50 rounded-full w-8 h-8 flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <!-- Card exatamente igual ao da página principal -->
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+                <div class="card-body">
+                    <div class="flex items-center mb-4">
+                        <div class="avatar placeholder mr-3">
+                            <div class="bg-warning text-warning-content rounded-full w-12">
+                                <i class="fas fa-file-invoice text-xl"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <h2 class="card-title text-warning">Gerar Notas</h2>
+                            <p class="text-sm text-base-content/70">Notas de Reembolso</p>
+                        </div>
+                    </div>
+                    <p class="text-sm text-base-content/70 mb-4">Gere documentos de cobrança para condomínios selecionados.</p>
+                    
+                    <!-- Formulário de Geração -->
+                    <form id="formGerarNotasModal" class="space-y-4" onsubmit="return processarFormularioModal()">
+                        <!-- Opção 1: Condomínio Único -->
+                        <div class="form-control">
+                            <label class="label cursor-pointer justify-start">
+                                <input type="radio" name="tipo_geracao" value="unico" id="unico_modal" class="radio radio-warning radio-xs mr-2" checked>
+                                <span class="label-text text-sm font-semibold">Condomínio específico</span>
+                            </label>
+                        </div>
+                        
+                        <div class="form-control">
+                            <select name="codigo" id="codigo_modal" class="select select-bordered select-warning select-xs w-full">
+                                <option value="">Selecione um condomínio</option>
+                                {% for cond in condominios %}
+                                    <option value="{{ cond.codigo }}">{{ cond.codigo }} - {{ cond.nome }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Opção 2: Intervalo -->
+                        <div class="form-control">
+                            <label class="label cursor-pointer justify-start">
+                                <input class="radio radio-warning radio-xs mr-2" type="radio" name="tipo_geracao" value="intervalo" id="opcao_intervalo_modal">
+                                <span class="label-text text-sm font-semibold">Intervalo de códigos</span>
+                            </label>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" class="input input-bordered input-warning input-xs" name="condominio_inicio" min="1" disabled placeholder="De">
+                            <input type="number" class="input input-bordered input-warning input-xs" name="condominio_fim" min="1" disabled placeholder="Até">
+                        </div>
+
+                        <!-- Opção 3: Todos -->
+                        <div class="form-control">
+                            <label class="label cursor-pointer justify-start">
+                                <input class="radio radio-warning radio-xs mr-2" type="radio" name="tipo_geracao" value="todos" id="opcao_todos_modal">
+                                <span class="label-text text-sm font-semibold">Todos os condomínios</span>
+                            </label>
+                        </div>
+                        
+                        <div class="card-actions justify-end mt-4">
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                <i class="fas fa-file-invoice mr-2"></i>
+                                Gerar Notas
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Progresso (igual ao da página principal) -->
+    <dialog id="modalProgressoModal" class="modal">
+        <div class="modal-box bg-white shadow-2xl border-2 border-gray-200 w-11/12 max-w-md">
+            <!-- Botão de fechar no canto -->
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" id="closeBtnModal">✕</button>
+            </form>
+            
+            <!-- Header centralizado -->
+            <div class="text-center mb-4 pt-4">
+                <div class="mb-3">
+                    <!-- Spinner/Ícones de status -->
+                    <div class="loading loading-spinner loading-md text-warning" id="spinnerModal"></div>
+                    <div class="hidden" id="iconSuccessModal">
+                        <i class="fas fa-check-circle text-4xl text-success"></i>
+                    </div>
+                    <div class="hidden" id="iconErrorModal">
+                        <i class="fas fa-exclamation-circle text-4xl text-error"></i>
+                    </div>
+                </div>
+                <h3 class="font-bold text-lg text-gray-800 mb-1">
+                    Geração de Notas
+                </h3>
+                <p class="text-sm text-gray-600" id="statusTextModal">
+                    Preparando processamento...
+                </p>
+            </div>
+
+            <!-- Seção de Progresso -->
+            <div class="bg-gray-50 rounded-lg p-3 mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-semibold text-gray-700">Progresso:</span>
+                    <span class="text-xs font-medium text-gray-600">
+                        <span id="currentModal">0</span>/<span id="totalModal">0</span> (<span id="percentageModal">0%</span>)
+                    </span>
+                </div>
+                <progress class="progress progress-warning w-full h-3 rounded-full" value="0" max="100" id="progressBarModal"></progress>
+                <div class="text-center text-xs text-gray-500 mt-1">
+                    <i class="fas fa-clock mr-1"></i>
+                    <span id="timerModal">00:00</span> | <span id="pdfCountModal">0</span> PDFs | <span id="currentFileModal">Aguardando</span>
+                </div>
+            </div>
+
+            <!-- Log de Atividades compacto -->
+            <div class="bg-gray-100 rounded-lg mb-4">
+                <div class="collapse collapse-arrow">
+                    <input type="checkbox" id="toggleLogModal" /> 
+                    <div class="collapse-title text-sm font-medium py-2 px-3">
+                        <i class="fas fa-list mr-2"></i>
+                        Detalhes
+                    </div>
+                    <div class="collapse-content px-3 pb-3"> 
+                        <div class="bg-white rounded border p-2 max-h-24 overflow-y-auto">
+                            <div class="text-xs space-y-1" id="logAreaModal">
+                                <div class="text-gray-500 italic">Aguardando início...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="flex justify-center gap-2">
+                <button class="btn btn-outline btn-sm" id="cancelBtnModal">
+                    <i class="fas fa-times mr-1"></i>
+                    Cancelar
+                </button>
+                <button class="btn btn-success btn-sm hidden" id="okBtnModal">
+                    <i class="fas fa-check mr-1"></i>
+                    Concluído
+                </button>
+            </div>
+        </div>
+        
+        <!-- Backdrop escuro -->
+        <div class="modal-backdrop bg-black bg-opacity-50"></div>
+    </dialog>
+
+    <!-- CSS personalizado para garantir que o modal funcione -->
+    <style>
+    #modalProgressoModal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 999999;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #modalProgressoModal.modal-open {
+        display: flex !important;
+    }
+
+    #modalProgressoModal .modal-box {
+        background: white !important;
+        border-radius: 12px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        position: relative;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    #modalProgressoModal .modal-backdrop {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+    }
+    </style>
+
+    <!-- Modal para exibir detalhes do condomínio -->
+    <div id="modalCondominio" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-11/12 max-w-6xl shadow-lg rounded-md bg-white">
+            <!-- Cabeçalho do Modal -->
+            <div class="flex justify-between items-center pb-4 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <span id="modalCodigo" class="bg-indigo-100 text-indigo-800 text-sm font-semibold px-3 py-1 rounded"></span>
+                    <div>
+                        <h3 id="modalNomeCondominio" class="text-lg font-bold text-gray-900"></h3>
+                        <p id="modalResumo" class="text-sm text-gray-500"></p>
+                    </div>
+                </div>
+                <button onclick="fecharModal()" class="text-gray-400 hover:text-gray-600 transition-colors duration-200">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Resumo do Condomínio -->
+            <div class="py-4 border-b border-gray-200">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="bg-gray-50 p-4 rounded-lg border-l-4 border-gray-400">
+                        <p class="text-sm text-gray-600 font-medium">Páginas P&B</p>
+                        <p id="modalTotalPB" class="text-xl font-bold text-gray-900"></p>
+                    </div>
+                    <div class="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-400">
+                        <p class="text-sm text-purple-600 font-medium">Páginas Coloridas</p>
+                        <p id="modalTotalColoridas" class="text-xl font-bold text-purple-900"></p>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                        <p class="text-sm text-green-600 font-medium">Quantidade Total</p>
+                        <p id="modalTotalQuantidade" class="text-xl font-bold text-green-900"></p>
+                    </div>
+                </div>
+                
+                <!-- Fórmula de cálculo para o modal -->
+                <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
+                    <div class="flex">
+                        <div class="ml-2">
+                            <p class="text-xs text-blue-800">
+                                <strong>💡 Fórmula:</strong> Quantidade = Páginas P&B + (Páginas Coloridas × 3)
+                                <span class="block text-xs mt-1" id="modalFormulaDetalhes">
+                                    <!-- Será preenchido via JavaScript -->
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tabela de Documentos -->
+            <div class="mt-4">
+                <div class="max-h-96 overflow-y-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nome</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">P&B</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Coloridas</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantidade</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Comentário</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalTabelaCorpo" class="bg-white divide-y divide-gray-200">
+                            <!-- Conteúdo será preenchido via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Rodapé do Modal -->
+            <div class="flex justify-end pt-4 border-t border-gray-200">
+                <button onclick="fecharModal()" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors duration-200">
+                    <i class="fas fa-times mr-2"></i>Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Botão de voltar -->
+    <div class="flex justify-center">
+        <a href="{{ url_for('index') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i>Voltar
+        </a>
+    </div>
+    
+    <!-- Mensagens flash para feedback -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mt-6">
+          {% for category, message in messages %}
+            <div class="p-4 mb-4 rounded-md flash-message {{ 'bg-green-100 text-green-800' if category == 'success' else 'bg-red-100 text-red-800' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+</div>
+
+{% block scripts %}
+<script>
+    // Dados dos documentos para uso no modal
+    const documentos = {{ documentos | tojson }};
+    
+    // Função para calcular e atualizar o resumo geral
+    function calcularResumoGeral() {
+        let totalPB = 0;
+        let totalColoridas = 0;
+        let totalQuantidade = 0;
+        let condominiosUnicos = new Set();
+        
+        // Calcular totais baseados no JSON
+        documentos.forEach(doc => {
+            // Validar e somar apenas valores válidos
+            if (doc.paginas_pb && doc.paginas_pb !== '' && doc.paginas_pb !== null) {
+                totalPB += parseInt(doc.paginas_pb) || 0;
+            }
+            if (doc.paginas_coloridas && doc.paginas_coloridas !== '' && doc.paginas_coloridas !== null) {
+                totalColoridas += parseInt(doc.paginas_coloridas) || 0;
+            }
+            if (doc.quantidade && doc.quantidade !== '' && doc.quantidade !== null) {
+                totalQuantidade += parseInt(doc.quantidade) || 0;
+            }
+            
+            // Contar condomínios únicos
+            if (doc.codigo) {
+                condominiosUnicos.add(doc.codigo);
+            }
+        });
+        
+        // Atualizar elementos do resumo geral
+        document.getElementById('resumoTotalCondominios').textContent = condominiosUnicos.size;
+        document.getElementById('resumoTotalPB').textContent = totalPB.toLocaleString();
+        document.getElementById('resumoTotalColoridas').textContent = totalColoridas.toLocaleString();
+        document.getElementById('resumoTotalQuantidade').textContent = totalQuantidade.toLocaleString();
+        
+        // Atualizar detalhes da fórmula
+        document.getElementById('resumoFormulaDetalhes').textContent = 
+            `Baseado em ${totalPB.toLocaleString()} páginas P&B + (${totalColoridas.toLocaleString()} coloridas × 3) = ${totalQuantidade.toLocaleString()} unidades`;
+        
+        // Log para debug
+        console.log('📊 Resumo Geral Calculado:');
+        console.log(`   - Condomínios: ${condominiosUnicos.size}`);
+        console.log(`   - P&B: ${totalPB.toLocaleString()}`);
+        console.log(`   - Coloridas: ${totalColoridas.toLocaleString()}`);
+        console.log(`   - Total: ${totalQuantidade.toLocaleString()}`);
+    }
+    
+    function abrirModal(codigo) {
+        // Filtrar documentos do condomínio específico
+        const documentosCondominio = documentos.filter(doc => doc.codigo === codigo);
+        
+        if (documentosCondominio.length === 0) return;
+        
+        // Calcular totais corretos baseados no JSON para este condomínio
+        let totalPB = 0;
+        let totalColoridas = 0;
+        let totalQuantidade = 0;
+        let totalRegistros = documentosCondominio.length;
+        let nomeCondominio = documentosCondominio[0].condominio;
+        
+        documentosCondominio.forEach(doc => {
+            // Validar e somar apenas valores válidos
+            if (doc.paginas_pb && doc.paginas_pb !== '' && doc.paginas_pb !== null) {
+                totalPB += parseInt(doc.paginas_pb) || 0;
+            }
+            if (doc.paginas_coloridas && doc.paginas_coloridas !== '' && doc.paginas_coloridas !== null) {
+                totalColoridas += parseInt(doc.paginas_coloridas) || 0;
+            }
+            if (doc.quantidade && doc.quantidade !== '' && doc.quantidade !== null) {
+                totalQuantidade += parseInt(doc.quantidade) || 0;
+            }
+        });
+        
+        // Preencher informações do cabeçalho com dados corretos
+        document.getElementById('modalCodigo').textContent = codigo;
+        document.getElementById('modalNomeCondominio').textContent = nomeCondominio;
+        document.getElementById('modalResumo').textContent = `${totalRegistros} registros • ${totalQuantidade.toLocaleString()} unidades`;
+        
+        // Preencher totais calculados corretamente
+        document.getElementById('modalTotalPB').textContent = totalPB.toLocaleString();
+        document.getElementById('modalTotalColoridas').textContent = totalColoridas.toLocaleString();
+        document.getElementById('modalTotalQuantidade').textContent = totalQuantidade.toLocaleString();
+        
+        // Preencher detalhes da fórmula
+        document.getElementById('modalFormulaDetalhes').textContent = 
+            `Baseado em ${totalPB.toLocaleString()} páginas P&B + (${totalColoridas.toLocaleString()} coloridas × 3) = ${totalQuantidade.toLocaleString()} unidades`;
+        
+        // Preencher tabela com dados detalhados
+        const tbody = document.getElementById('modalTabelaCorpo');
+        tbody.innerHTML = '';
+        
+        documentosCondominio.forEach((doc, index) => {
+            const originalIndex = documentos.findIndex(d => 
+                d.data === doc.data && 
+                d.nome_completo === doc.nome_completo && 
+                d.codigo === doc.codigo &&
+                d.comentario === doc.comentario
+            );
+            
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-gray-50';
+            
+            // Formatar data para exibição
+            const dataFormatada = new Date(doc.data).toLocaleString('pt-BR', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${dataFormatada}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${doc.nome_completo}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">${parseInt(doc.paginas_pb) || 0}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">${parseInt(doc.paginas_coloridas) || 0}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-center font-bold text-green-700">${parseInt(doc.quantidade) || 0}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 max-w-xs truncate" title="${doc.comentario}">${doc.comentario}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <div class="flex space-x-3">
+                        <a href="/documentos/editar/${originalIndex}" class="text-blue-600 hover:text-blue-900 transition-colors duration-200" title="Editar">
+                            <i class="fas fa-pencil-alt"></i>
+                        </a>
+                        <a href="/documentos/deletar/${originalIndex}" class="text-red-600 hover:text-red-900 transition-colors duration-200" title="Excluir" 
+                           onclick="return confirm('Tem certeza que deseja deletar este documento?')">
+                            <i class="fas fa-trash-alt"></i>
+                        </a>
+                    </div>
+                </td>
+            `;
+            
+            tbody.appendChild(row);
+        });
+        
+        // Log para debug (pode ser removido em produção)
+        console.log(`📊 Condomínio ${codigo} (${nomeCondominio}):`);
+        console.log(`   - Registros: ${totalRegistros}`);
+        console.log(`   - P&B: ${totalPB.toLocaleString()}`);
+        console.log(`   - Coloridas: ${totalColoridas.toLocaleString()}`);
+        console.log(`   - Total: ${totalQuantidade.toLocaleString()}`);
+        
+        // Mostrar modal
+        document.getElementById('modalCondominio').classList.remove('hidden');
+        document.body.style.overflow = 'hidden'; // Prevenir scroll do fundo
+    }
+    
+    function fecharModal() {
+        document.getElementById('modalCondominio').classList.add('hidden');
+        document.body.style.overflow = 'auto'; // Restaurar scroll
+    }
+    
+    // Função para filtrar condomínios
+    function filtrarCondominios(termoPesquisa) {
+        const itensCondominios = document.querySelectorAll('.condominio-item');
+        const termo = termoPesquisa.toLowerCase().trim();
+        let resultadosEncontrados = 0;
+        
+        itensCondominios.forEach(item => {
+            const codigo = item.getAttribute('data-codigo').toLowerCase();
+            const nome = item.getAttribute('data-nome').toLowerCase();
+            
+            // Verificar se o termo está no código ou no nome
+            const corresponde = codigo.includes(termo) || nome.includes(termo);
+            
+            if (corresponde || termo === '') {
+                item.style.display = 'block';
+                // Destacar resultado se há pesquisa ativa
+                if (termo !== '' && corresponde) {
+                    item.classList.add('bg-yellow-50', 'border-l-4', 'border-yellow-400');
+                } else {
+                    item.classList.remove('bg-yellow-50', 'border-l-4', 'border-yellow-400');
+                }
+                resultadosEncontrados++;
+            } else {
+                item.style.display = 'none';
+                item.classList.remove('bg-yellow-50', 'border-l-4', 'border-yellow-400');
+            }
+        });
+        
+        // Atualizar contador de resultados
+        const contadorDiv = document.getElementById('contadorResultados');
+        const textoResultados = document.getElementById('textoResultados');
+        const totalCondominios = document.getElementById('totalCondominios');
+        
+        if (termo === '') {
+            contadorDiv.classList.add('hidden');
+            totalCondominios.textContent = itensCondominios.length;
+        } else {
+            contadorDiv.classList.remove('hidden');
+            textoResultados.textContent = `${resultadosEncontrados} de ${itensCondominios.length} condomínios encontrados`;
+            totalCondominios.textContent = resultadosEncontrados;
+        }
+        
+        // Mostrar/ocultar botão de limpar
+        const botaoLimpar = document.getElementById('limparPesquisa');
+        if (termo === '') {
+            botaoLimpar.classList.add('hidden');
+        } else {
+            botaoLimpar.classList.remove('hidden');
+        }
+        
+        return resultadosEncontrados;
+    }
+    
+    // Função para limpar pesquisa
+    function limparPesquisa() {
+        const campoPesquisa = document.getElementById('campoPesquisa');
+        campoPesquisa.value = '';
+        filtrarCondominios('');
+        campoPesquisa.focus();
+    }
+    
+    // Funções para os modais PaperCut e Gerar Notas
+    function abrirModalPaperCut() {
+        document.getElementById('modalPaperCut').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+    
+    function fecharModalPaperCut() {
+        document.getElementById('modalPaperCut').classList.add('hidden');
+        document.body.style.overflow = 'auto';
+    }
+    
+    function abrirModalGerarNotas() {
+        document.getElementById('modalGerarNotas').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+    
+    function fecharModalGerarNotas() {
+        document.getElementById('modalGerarNotas').classList.add('hidden');
+        document.body.style.overflow = 'auto';
+        // Resetar formulário
+        const form = document.querySelector('#modalGerarNotas form');
+        if (form) {
+            form.reset();
+            // Reselecionar o primeiro radio button
+            document.getElementById('unico_modal').checked = true;
+            updateFieldsStateModal();
+        }
+    }
+    
+
+    
+    // Função para controlar habilitação dos campos no modal Gerar Notas
+    function updateFieldsStateModal() {
+        const selectedValue = document.querySelector('#modalGerarNotas input[name="tipo_geracao"]:checked');
+        if (!selectedValue) return;
+        
+        const codSelect = document.getElementById('codigo_modal');
+        const condInicio = document.querySelector('#modalGerarNotas input[name="condominio_inicio"]');
+        const condFim = document.querySelector('#modalGerarNotas input[name="condominio_fim"]');
+        
+        // Desabilita todos os campos primeiro
+        codSelect.disabled = true;
+        condInicio.disabled = true;
+        condFim.disabled = true;
+        
+        // Habilita os campos correspondentes à opção selecionada
+        if (selectedValue.value === 'unico') {
+            codSelect.disabled = false;
+        } else if (selectedValue.value === 'intervalo') {
+            condInicio.disabled = false;
+            condFim.disabled = false;
+        }
+    }
+
+    // Variáveis globais para o modal
+    let modalEventSource = null;
+    let modalTimerInicio = null;
+    let modalIsProcessing = false;
+
+    // Função para processar o formulário do modal
+    function processarFormularioModal() {
+        if (modalIsProcessing) {
+            alert('Já existe um processo em andamento');
+            return false;
+        }
+
+        const form = document.getElementById('formGerarNotasModal');
+        if (!form) {
+            alert('Erro: Formulário não encontrado!');
+            return false;
+        }
+
+        if (!validarFormularioModal(form)) {
+            return false;
+        }
+
+        modalIsProcessing = true;
+        const formData = new FormData(form);
+        iniciarGeracaoModal(formData);
+        return false; // Previne submit do form
+    }
+
+    // Validação do formulário do modal
+    function validarFormularioModal(form) {
+        const tipoGeracao = form.querySelector('input[name="tipo_geracao"]:checked');
+        
+        if (!tipoGeracao) {
+            alert('Selecione um tipo de geração');
+            return false;
+        }
+
+        if (tipoGeracao.value === 'unico') {
+            const codigo = form.querySelector('select[name="codigo"]').value;
+            if (!codigo) {
+                alert('Selecione um condomínio');
+                return false;
+            }
+        } else if (tipoGeracao.value === 'intervalo') {
+            const inicio = form.querySelector('input[name="condominio_inicio"]').value;
+            const fim = form.querySelector('input[name="condominio_fim"]').value;
+            
+            if (!inicio || !fim) {
+                alert('Preencha o intervalo de códigos');
+                return false;
+            }
+            
+            if (parseInt(inicio) > parseInt(fim)) {
+                alert('O código inicial deve ser menor que o final');
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Iniciar geração do modal
+    async function iniciarGeracaoModal(formData) {
+        try {
+            // Primeiro, prepara a geração
+            const response = await fetch('/preparar_geracao', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(result.erro || 'Erro ao preparar geração');
+            }
+            
+            // Fecha o modal de configuração e abre o de progresso
+            fecharModalConfiguracaoEAbrirProgressoModal();
+            
+            // Atualizar informações iniciais
+            document.getElementById('statusTextModal').textContent = result.message || 'Preparação concluída';
+            document.getElementById('totalModal').textContent = result.count || 0;
+            
+            // Adicionar log inicial
+            const logContainer = document.getElementById('logAreaModal');
+            logContainer.innerHTML = `<div class="text-gray-700"><span class="font-mono">${obterTimestampModal()}</span> | Preparação concluída: ${result.count || 0} condomínio(s)</div>`;
+            
+            // Segundo, inicia o processamento
+            const startResponse = await fetch('/iniciar_geracao', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            });
+            
+            const startResult = await startResponse.json();
+            
+            if (!startResponse.ok) {
+                throw new Error(startResult.erro || 'Erro ao iniciar processamento');
+            }
+            
+            // Adicionar log de início
+            const novaLinha = document.createElement('div');
+            novaLinha.className = 'text-gray-700';
+            novaLinha.innerHTML = `<span class="font-mono">${obterTimestampModal()}</span> | Processamento iniciado...`;
+            logContainer.appendChild(novaLinha);
+            
+            // Inicia o monitoramento
+            iniciarMonitoramentoModal();
+
+        } catch (error) {
+            console.error('Erro na geração:', error);
+            alert(`Erro: ${error.message}`);
+            modalIsProcessing = false;
+        }
+    }
+
+    // Fechar modal de configuração e abrir de progresso
+    function fecharModalConfiguracaoEAbrirProgressoModal() {
+        document.getElementById('modalGerarNotas').classList.add('hidden');
+        openModalProgresso();
+        resetModalProgresso();
+    }
+
+    // Abrir modal de progresso
+    function openModalProgresso() {
+        const modal = document.getElementById('modalProgressoModal');
+        modal.classList.add('modal-open');
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+
+    // Fechar modal de progresso
+    function closeModalProgresso() {
+        const modal = document.getElementById('modalProgressoModal');
+        modal.classList.remove('modal-open');
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+
+    // Reset do modal de progresso
+    function resetModalProgresso() {
+        document.getElementById('progressBarModal').value = 0;
+        document.getElementById('percentageModal').textContent = '0%';
+        document.getElementById('currentModal').textContent = '0';
+        document.getElementById('totalModal').textContent = '0';
+        document.getElementById('timerModal').textContent = '00:00';
+        document.getElementById('pdfCountModal').textContent = '0';
+        document.getElementById('currentFileModal').textContent = 'Aguardando';
+        document.getElementById('statusTextModal').textContent = 'Preparando processamento...';
+        document.getElementById('logAreaModal').innerHTML = '<div class="text-gray-500 italic">Aguardando início...</div>';
+        
+        // Mostrar spinner, esconder ícones
+        document.getElementById('spinnerModal').classList.remove('hidden');
+        document.getElementById('iconSuccessModal').classList.add('hidden');
+        document.getElementById('iconErrorModal').classList.add('hidden');
+        
+        // Esconder botão OK, mostrar cancelar
+        document.getElementById('okBtnModal').classList.add('hidden');
+        document.getElementById('cancelBtnModal').classList.remove('hidden');
+    }
+
+    // Iniciar monitoramento do modal
+    function iniciarMonitoramentoModal() {
+        if (modalEventSource) {
+            modalEventSource.close();
+        }
+
+        modalTimerInicio = Date.now();
+        modalEventSource = new EventSource('/status');
+        
+        modalEventSource.onmessage = (event) => {
+            atualizarProgressoModal(JSON.parse(event.data));
+        };
+        
+        modalEventSource.onerror = (error) => {
+            console.error('Erro no EventSource:', error);
+            finalizarMonitoramentoModal();
+        };
+    }
+
+    // Atualizar progresso do modal
+    function atualizarProgressoModal(data) {
+        const percentual = data.progress || 0;
+        const atual = data.current || 0;
+        const total = data.total || 0;
+        const status = data.message || data.status || 'Processando';
+        
+        // Atualizar elementos de progresso
+        document.getElementById('progressBarModal').value = percentual;
+        document.getElementById('percentageModal').textContent = `${Math.round(percentual)}%`;
+        document.getElementById('currentModal').textContent = atual;
+        document.getElementById('totalModal').textContent = total;
+        
+        // Usar results_count se disponível, senão usar current
+        const pdfCount = data.results_count !== undefined ? data.results_count : atual;
+        document.getElementById('pdfCountModal').textContent = pdfCount;
+        
+        // Tempo decorrido
+        const tempoDecorrido = formatarTempoModal((Date.now() - modalTimerInicio) / 1000);
+        document.getElementById('timerModal').textContent = tempoDecorrido;
+        
+        // Status e arquivo atual
+        document.getElementById('statusTextModal').textContent = status;
+        
+        // Extrair nome do condomínio para exibição
+        if (status.includes('Processando') && status.includes('(')) {
+            const match = status.match(/Processando (.+?) \(/);
+            if (match) {
+                const nomeCondominio = match[1].length > 15 ? 
+                    match[1].substring(0, 12) + '...' : match[1];
+                document.getElementById('currentFileModal').textContent = nomeCondominio;
+            }
+        } else {
+            document.getElementById('currentFileModal').textContent = status;
+        }
+        
+        // Log de atividades
+        if (data.message) {
+            const logContainer = document.getElementById('logAreaModal');
+            const novaLinha = document.createElement('div');
+            novaLinha.className = 'text-gray-700';
+            novaLinha.innerHTML = `<span class="font-mono">${obterTimestampModal()}</span> | ${data.message}`;
+            logContainer.appendChild(novaLinha);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        // Verificar se terminou
+        if (data.status === 'completed' || data.status === 'error' || data.status === 'cancelled' || percentual >= 100) {
+            if (data.status === 'cancelled') {
+                showCancelledModal();
+            } else {
+                finalizarGeracaoModal(data);
+            }
+        }
+    }
+
+    // Finalizar geração do modal
+    function finalizarGeracaoModal(data) {
+        finalizarMonitoramentoModal();
+        
+        // Esconder spinner
+        document.getElementById('spinnerModal').classList.add('hidden');
+        
+        if (data.status === 'error' || data.error) {
+            // Mostrar ícone de erro
+            document.getElementById('iconErrorModal').classList.remove('hidden');
+            document.getElementById('statusTextModal').textContent = `Erro: ${data.error || 'Erro desconhecido no processamento'}`;
+            document.getElementById('currentFileModal').textContent = 'Erro';
+        } else {
+            // Mostrar ícone de sucesso
+            document.getElementById('iconSuccessModal').classList.remove('hidden');
+            const totalPdfs = data.results_count || data.current || data.total || 0;
+            document.getElementById('statusTextModal').textContent = 'Processamento concluído com sucesso!';
+            document.getElementById('currentFileModal').textContent = 'Finalizado';
+        }
+        
+        // Adicionar log final
+        const logContainer = document.getElementById('logAreaModal');
+        const logFinal = document.createElement('div');
+        logFinal.className = (data.status === 'error' || data.error) ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold';
+        logFinal.innerHTML = `<span class="font-mono">${obterTimestampModal()}</span> | ${(data.status === 'error' || data.error) ? '❌ Erro na geração' : '✅ Todos os PDFs foram gerados com sucesso'}`;
+        logContainer.appendChild(logFinal);
+        logContainer.scrollTop = logContainer.scrollHeight;
+        
+        // Trocar botões
+        document.getElementById('cancelBtnModal').classList.add('hidden');
+        document.getElementById('okBtnModal').classList.remove('hidden');
+        
+        modalIsProcessing = false;
+    }
+
+    // Finalizar monitoramento do modal
+    function finalizarMonitoramentoModal() {
+        if (modalEventSource) {
+            modalEventSource.close();
+            modalEventSource = null;
+        }
+    }
+
+    // Formatar tempo do modal
+    function formatarTempoModal(segundos) {
+        const mins = Math.floor(segundos / 60);
+        const secs = Math.floor(segundos % 60);
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // Obter timestamp do modal
+    function obterTimestampModal() {
+        const agora = new Date();
+        return agora.toLocaleTimeString('pt-BR', { hour12: false });
+    }
+
+    // Proteção contra duplo submit do PaperCut
+    let paperCutSubmitInProgress = false;
+    
+    function validarSubmitPaperCut() {
+        if (paperCutSubmitInProgress) {
+            alert('Extração já em andamento. Aguarde a conclusão.');
+            return false;
+        }
+        
+        const form = document.getElementById('formPaperCutModal');
+        const mes = form.querySelector('select[name="mes"]').value;
+        const ano = form.querySelector('select[name="ano"]').value;
+        
+        if (!mes || !ano) {
+            alert('Selecione o mês e ano para extração');
+            return false;
+        }
+        
+        if (confirm(`Confirma a extração de dados para ${getMonthName(mes)}/${ano}?\n\nEsta operação irá substituir todos os dados existentes.`)) {
+            paperCutSubmitInProgress = true;
+            
+            // Desabilitar botão de submit
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Extraindo...';
+            
+            // Reabilitar após timeout (caso haja erro)
+            setTimeout(() => {
+                paperCutSubmitInProgress = false;
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }, 60000); // 60 segundos
+            
+            return true;
+        }
+        
+        return false;
+    }
+    
+    function getMonthName(monthNumber) {
+        const months = [
+            '', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+            'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+        ];
+        return months[parseInt(monthNumber)];
+    }
+
+    // Cancelar geração do modal
+    async function cancelarGeracaoModal() {
+        try {
+            const response = await fetch('/cancelar_geracao', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            });
+            
+            if (response.ok) {
+                showCancelledModal();
+            } else {
+                console.error('Erro ao cancelar geração');
+                finalizarMonitoramentoModal();
+                modalIsProcessing = false;
+                closeModalProgresso();
+            }
+        } catch (error) {
+            console.error('Erro na requisição de cancelamento:', error);
+            finalizarMonitoramentoModal();
+            modalIsProcessing = false;
+            closeModalProgresso();
+        }
+    }
+
+    // Mostrar status cancelado do modal
+    function showCancelledModal() {
+        finalizarMonitoramentoModal();
+        
+        // Esconder spinner
+        document.getElementById('spinnerModal').classList.add('hidden');
+        
+        // Mostrar ícone de erro (para cancelamento)
+        document.getElementById('iconErrorModal').classList.remove('hidden');
+        document.getElementById('statusTextModal').textContent = 'Processamento cancelado pelo usuário';
+        document.getElementById('currentFileModal').textContent = 'Cancelado';
+        
+        // Adicionar log de cancelamento
+        const logContainer = document.getElementById('logAreaModal');
+        const logCancelamento = document.createElement('div');
+        logCancelamento.className = 'text-orange-600 font-semibold';
+        logCancelamento.innerHTML = `<span class="font-mono">${obterTimestampModal()}</span> | ⚠️ Processamento cancelado pelo usuário`;
+        logContainer.appendChild(logCancelamento);
+        logContainer.scrollTop = logContainer.scrollHeight;
+        
+        // Trocar botões
+        document.getElementById('cancelBtnModal').classList.add('hidden');
+        document.getElementById('okBtnModal').classList.remove('hidden');
+        
+        modalIsProcessing = false;
+    }
+
+    // Fechar modal ao clicar fora dele
+    document.addEventListener('DOMContentLoaded', function() {
+        // Calcular resumo geral assim que a página carregar
+        calcularResumoGeral();
+        
+        // Configurar pesquisa
+        const campoPesquisa = document.getElementById('campoPesquisa');
+        const botaoLimpar = document.getElementById('limparPesquisa');
+        
+        // Pesquisa em tempo real
+        campoPesquisa.addEventListener('input', function(e) {
+            filtrarCondominios(e.target.value);
+        });
+        
+        // Botão limpar pesquisa
+        botaoLimpar.addEventListener('click', limparPesquisa);
+        
+        // Limpar com ESC no campo de pesquisa
+        campoPesquisa.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                limparPesquisa();
+            }
+        });
+        
+        const modal = document.getElementById('modalCondominio');
+        
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                fecharModal();
+            }
+        });
+        
+        // Fechar modal com ESC
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                fecharModal();
+            }
+        });
+        
+        // Adicionar efeito visual de scroll suave
+        const scrollContainer = document.querySelector('.max-h-80');
+        if (scrollContainer) {
+            scrollContainer.style.scrollBehavior = 'smooth';
+        }
+        
+        // Configurar event listeners para os modais PaperCut e Gerar Notas
+        const modalPaperCut = document.getElementById('modalPaperCut');
+        const modalGerarNotas = document.getElementById('modalGerarNotas');
+        
+        // Fechar modais ao clicar fora
+        modalPaperCut.addEventListener('click', function(e) {
+            if (e.target === modalPaperCut) {
+                fecharModalPaperCut();
+            }
+        });
+        
+        modalGerarNotas.addEventListener('click', function(e) {
+            if (e.target === modalGerarNotas) {
+                fecharModalGerarNotas();
+            }
+        });
+        
+        // Event listeners para os radio buttons do modal Gerar Notas
+        const radioButtonsModal = document.querySelectorAll('#modalGerarNotas input[name="tipo_geracao"]');
+        radioButtonsModal.forEach(radio => {
+            radio.addEventListener('change', updateFieldsStateModal);
+        });
+        
+        // Inicializar estado dos campos do modal
+        updateFieldsStateModal();
+        
+        // Sistema de geração do modal inicializado
+        
+        // Event listeners para o modal de progresso
+        const cancelBtnModal = document.getElementById('cancelBtnModal');
+        const okBtnModal = document.getElementById('okBtnModal');
+        const closeBtnModal = document.getElementById('closeBtnModal');
+        
+        if (cancelBtnModal) {
+            cancelBtnModal.addEventListener('click', function() {
+                if (modalIsProcessing) {
+                    if (confirm('Deseja realmente cancelar a geração em andamento?')) {
+                        cancelarGeracaoModal();
+                    }
+                } else {
+                    closeModalProgresso();
+                }
+            });
+        }
+        
+        if (okBtnModal) {
+            okBtnModal.addEventListener('click', function() {
+                closeModalProgresso();
+            });
+        }
+        
+        if (closeBtnModal) {
+            closeBtnModal.addEventListener('click', function() {
+                if (modalIsProcessing) {
+                    if (confirm('Deseja realmente cancelar a geração em andamento?')) {
+                        cancelarGeracaoModal();
+                    }
+                } else {
+                    closeModalProgresso();
+                }
+            });
+        }
+        
+        // Fechar modais com ESC
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                if (!modalPaperCut.classList.contains('hidden')) {
+                    fecharModalPaperCut();
+                } else if (!modalGerarNotas.classList.contains('hidden')) {
+                    fecharModalGerarNotas();
+                } else if (!modal.classList.contains('hidden')) {
+                    fecharModal();
+                } else if (document.getElementById('modalProgressoModal').classList.contains('modal-open')) {
+                    if (modalIsProcessing) {
+                        if (confirm('Deseja realmente cancelar a geração em andamento?')) {
+                            cancelarGeracaoModal();
+                        }
+                    } else {
+                        closeModalProgresso();
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
+{% endblock %} 

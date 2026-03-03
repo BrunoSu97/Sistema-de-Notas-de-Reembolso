@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Importar Lançamentos{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Cabeçalho -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Importar Lançamentos via Excel</h1>
+        <p class="text-gray-600">Importe múltiplos lançamentos de uma vez usando um arquivo Excel</p>
+    </div>
+
+    <!-- Instruções -->
+    <div class="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
+        <h2 class="text-lg font-semibold text-blue-900 mb-3">
+            <i class="fas fa-info-circle mr-2"></i>Instruções para o arquivo Excel
+        </h2>
+        
+        <div class="text-blue-800 space-y-2">
+            <p><strong>Colunas obrigatórias:</strong></p>
+            <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Nome/Nome_Completo/Usuario:</strong> Nome da pessoa que fez a impressão</li>
+                <li><strong>Codigo/Cod_Condominio:</strong> Código do condomínio (será formatado com 5 dígitos)</li>
+                <li><strong>Condominio/Nome_Condominio:</strong> Nome do condomínio</li>
+                <li><strong>Comentario/Descricao/Observacao:</strong> Descrição do documento impresso</li>
+            </ul>
+            
+            <p class="mt-4"><strong>Colunas opcionais:</strong></p>
+            <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Data/Data_Hora:</strong> Data e hora da impressão (se não informada, usa data atual)</li>
+                <li><strong>Paginas_PB/PB/Preto_Branco:</strong> Número de páginas preto e branco (padrão: 0)</li>
+                <li><strong>Paginas_Coloridas/Coloridas/Cor:</strong> Número de páginas coloridas (padrão: 0)</li>
+            </ul>
+            
+            <div class="mt-4 p-3 bg-blue-100 rounded">
+                <p class="text-sm"><strong>Dica:</strong> A quantidade será calculada automaticamente como: Páginas P&B + (3 × Páginas Coloridas)</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulário de Upload -->
+    <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <form method="POST" enctype="multipart/form-data" class="p-6 space-y-6">
+            <div class="space-y-4">
+                <!-- Upload do arquivo -->
+                <div>
+                    <label for="arquivo_excel" class="block text-sm font-medium text-gray-700 mb-2">
+                        Selecione o arquivo Excel
+                    </label>
+                    <div class="flex items-center justify-center w-full">
+                        <label for="arquivo_excel" class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                            <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                <i class="fas fa-file-excel text-3xl text-green-500 mb-2"></i>
+                                <p class="mb-2 text-sm text-gray-500">
+                                    <span class="font-semibold">Clique para selecionar</span> ou arraste o arquivo
+                                </p>
+                                <p class="text-xs text-gray-500">Apenas arquivos .xlsx ou .xls</p>
+                            </div>
+                            <input id="arquivo_excel" 
+                                   name="arquivo_excel" 
+                                   type="file" 
+                                   accept=".xlsx,.xls" 
+                                   required 
+                                   class="hidden" 
+                                   onchange="mostrarNomeArquivo(this)">
+                        </label>
+                    </div>
+                    <div id="nome_arquivo" class="mt-2 text-sm text-gray-600 hidden"></div>
+                </div>
+
+                <!-- Exemplo de estrutura -->
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <h3 class="text-sm font-medium text-gray-900 mb-2">Exemplo de estrutura do Excel:</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-xs">
+                            <thead class="bg-gray-200">
+                                <tr>
+                                    <th class="px-2 py-1 text-left">Data</th>
+                                    <th class="px-2 py-1 text-left">Nome_Completo</th>
+                                    <th class="px-2 py-1 text-left">Codigo</th>
+                                    <th class="px-2 py-1 text-left">Condominio</th>
+                                    <th class="px-2 py-1 text-left">Paginas_PB</th>
+                                    <th class="px-2 py-1 text-left">Paginas_Coloridas</th>
+                                    <th class="px-2 py-1 text-left">Comentario</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white">
+                                <tr>
+                                    <td class="px-2 py-1 border-b">2025-01-15 10:30:00</td>
+                                    <td class="px-2 py-1 border-b">João Silva</td>
+                                    <td class="px-2 py-1 border-b">483</td>
+                                    <td class="px-2 py-1 border-b">California Novamerica</td>
+                                    <td class="px-2 py-1 border-b">10</td>
+                                    <td class="px-2 py-1 border-b">2</td>
+                                    <td class="px-2 py-1 border-b">Relatório mensal</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-2 py-1 border-b">2025-01-15 14:15:00</td>
+                                    <td class="px-2 py-1 border-b">Maria Santos</td>
+                                    <td class="px-2 py-1 border-b">483</td>
+                                    <td class="px-2 py-1 border-b">California Novamerica</td>
+                                    <td class="px-2 py-1 border-b">5</td>
+                                    <td class="px-2 py-1 border-b">0</td>
+                                    <td class="px-2 py-1 border-b">Ata de reunião</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botões -->
+            <div class="flex justify-between pt-6">
+                <a href="{{ url_for('listar_documentos') }}" 
+                   class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                    <i class="fas fa-arrow-left mr-2"></i>Cancelar
+                </a>
+                
+                <button type="submit" 
+                        class="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors">
+                    <i class="fas fa-upload mr-2"></i>Importar Lançamentos
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Mensagens flash para feedback -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mt-6">
+          {% for category, message in messages %}
+            <div class="p-4 mb-4 rounded-md flash-message {{ 'bg-green-100 text-green-800' if category == 'success' else 'bg-red-100 text-red-800' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+</div>
+
+{% block scripts %}
+<script>
+    function mostrarNomeArquivo(input) {
+        const nomeArquivoDiv = document.getElementById('nome_arquivo');
+        if (input.files && input.files[0]) {
+            nomeArquivoDiv.textContent = `Arquivo selecionado: ${input.files[0].name}`;
+            nomeArquivoDiv.classList.remove('hidden');
+        } else {
+            nomeArquivoDiv.classList.add('hidden');
+        }
+    }
+    
+    // Drag and drop functionality
+    const dropZone = document.querySelector('label[for="arquivo_excel"]');
+    const fileInput = document.getElementById('arquivo_excel');
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+    });
+    
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, highlight, false);
+    });
+    
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, unhighlight, false);
+    });
+    
+    function highlight(e) {
+        dropZone.classList.add('border-blue-500', 'bg-blue-50');
+    }
+    
+    function unhighlight(e) {
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+    }
+    
+    dropZone.addEventListener('drop', handleDrop, false);
+    
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        
+        if (files.length > 0) {
+            fileInput.files = files;
+            mostrarNomeArquivo(fileInput);
+        }
+    }
+</script>
+{% endblock %}
+{% endblock %} 

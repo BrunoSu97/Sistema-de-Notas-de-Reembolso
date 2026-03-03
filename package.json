@@ -1,0 +1,12 @@
+{
+  "name": "notas-reembolso-copias",
+  "version": "1.0.0",
+  "description": "Sistema de Notas de Reembolso para Copias e Impressoes",
+  "scripts": {
+    "build-css": "tailwindcss -i ./static/src/input.css -o ./static/dist/output.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0",
+    "daisyui": "^4.7.2"
+  }
+}
